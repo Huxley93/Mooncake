@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y liburing-dev
+          sudo apt-get install -y liburing-dev libyaml-cpp-dev libgoogle-glog-dev libjsoncpp-dev libgflags-dev libnuma-dev
           sed -i '/^add_subdirectory(mooncake-integration)$/d' CMakeLists.txt
       - name: Build io_uring tests
         run: |
@@ -45,7 +45,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y liburing-dev
+          sudo apt-get install -y liburing-dev libyaml-cpp-dev libgoogle-glog-dev libjsoncpp-dev libgflags-dev libnuma-dev
           sed -i '/^add_subdirectory(mooncake-integration)$/d' CMakeLists.txt
       - name: Use pre-fix transport
         run: git checkout HEAD^ -- mooncake-transfer-engine/tent/src/transport/io_uring/io_uring_transport.cpp
