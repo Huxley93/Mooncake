@@ -2,6 +2,9 @@ name: Validate io_uring retry
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - validate/mooncake-6062
 
 permissions:
   contents: read
