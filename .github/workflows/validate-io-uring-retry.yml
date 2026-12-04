@@ -1,0 +1,67 @@
+name: Validate io_uring retry
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixed:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/mooncake-6062-io-uring-retry
+          submodules: true
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y liburing-dev
+          sed -i '/^add_subdirectory(mooncake-integration)$/d' CMakeLists.txt
+      - name: Build io_uring tests
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DUSE_TENT=ON -DUSE_CUDA=OFF \
+            -DWITH_STORE=OFF -DWITH_STORE_RUST=OFF -DWITH_P2P_STORE=OFF -DWITH_PG=OFF \
+            -DBUILD_UNIT_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target tent_io_uring_transport_test -j2
+      - name: Run io_uring tests
+        run: ./build/mooncake-transfer-engine/tent/tests/tent_io_uring_transport_test
+
+  baseline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/mooncake-6062-io-uring-retry
+          submodules: true
+          fetch-depth: 2
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y liburing-dev
+          sed -i '/^add_subdirectory(mooncake-integration)$/d' CMakeLists.txt
+      - name: Use pre-fix transport
+        run: git checkout HEAD^ -- mooncake-transfer-engine/tent/src/transport/io_uring/io_uring_transport.cpp
+      - name: Build io_uring tests
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DUSE_TENT=ON -DUSE_CUDA=OFF \
+            -DWITH_STORE=OFF -DWITH_STORE_RUST=OFF -DWITH_P2P_STORE=OFF -DWITH_PG=OFF \
+            -DBUILD_UNIT_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target tent_io_uring_transport_test -j2
+      - name: Require regression failure before fix
+        run: |
+          set +e
+          ./build/mooncake-transfer-engine/tent/tests/tent_io_uring_transport_test \
+            --gtest_filter=IOUringTransportTest.FailedFileOpenIsRetriedOnSameSegment
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "Regression test unexpectedly passed without the fix"
+            exit 1
+          fi
+          echo "Regression test failed without the fix as expected"
